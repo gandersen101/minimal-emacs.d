@@ -1030,6 +1030,18 @@ In a daemon, open a GUI frame when the restarted daemon is ready."
   (add-hook 'window-selection-change-functions #'my/diff-hl-schedule-refresh)
   (add-hook 'window-buffer-change-functions #'my/diff-hl-schedule-refresh))
 
+;; Magit is a Git interface. It binds `C-x g' (status), `C-x M-g' (all
+;; commands) and `C-c M-g' (commands for the current file) when Emacs starts.
+(use-package magit
+  :commands (magit-status
+             magit-dispatch
+             magit-file-dispatch)
+  :config
+  ;; Update the diff-hl marks after Magit stages, commits or resets. Add the
+  ;; hook after Magit loads, because an earlier `add-hook' would replace the
+  ;; default value of Magit's hook.
+  (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
+
 ;; Org mode is a major mode designed for organizing notes, planning, task
 ;; management, and authoring documents using plain text with a simple and
 ;; expressive markup syntax. It supports hierarchical outlines, TODO lists,
