@@ -755,15 +755,20 @@ In a daemon, open a GUI frame when the restarted daemon is ready."
 
 (add-to-list 'auto-mode-alist '("\\.html?\\'" . my/html-mode-maybe))
 
-(dolist (source '((python "https://github.com/tree-sitter/tree-sitter-python")
-                  (c "https://github.com/tree-sitter/tree-sitter-c")
-                  (bash "https://github.com/tree-sitter/tree-sitter-bash")
-                  (css "https://github.com/tree-sitter/tree-sitter-css")
-                  (html "https://github.com/tree-sitter/tree-sitter-html")
-                  (json "https://github.com/tree-sitter/tree-sitter-json")
-                  (toml "https://github.com/tree-sitter-grammars/tree-sitter-toml")
-                  (yaml "https://github.com/tree-sitter-grammars/tree-sitter-yaml")))
-  (add-to-list 'treesit-language-source-alist source))
+;; From Emacs 31, each tree-sitter mode adds its own recipe, pinned to the
+;; grammar commit that the mode was tested with. These unpinned recipes
+;; would come first and hide the pins, so add them only for older Emacs.
+(when (< emacs-major-version 31)
+  (dolist (source '((python "https://github.com/tree-sitter/tree-sitter-python")
+                    (c "https://github.com/tree-sitter/tree-sitter-c")
+                    (bash "https://github.com/tree-sitter/tree-sitter-bash")
+                    (css "https://github.com/tree-sitter/tree-sitter-css")
+                    (html "https://github.com/tree-sitter/tree-sitter-html")
+                    (json "https://github.com/tree-sitter/tree-sitter-json")
+                    (toml "https://github.com/tree-sitter-grammars/tree-sitter-toml")
+                    (yaml "https://github.com/tree-sitter-grammars/tree-sitter-yaml")))
+    (add-to-list 'treesit-language-source-alist source)))
+
 (when (treesit-available-p)
   (dolist (mode-remap '((python . (python-mode . python-ts-mode))
                         (c . (c-mode . c-ts-mode))
