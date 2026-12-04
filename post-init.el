@@ -1223,10 +1223,22 @@ easysession binds `default-directory' to the saved directory."
 ;; the visible part of the window, in Emacs or in Obsidian. In ghostel, point
 ;; is at the terminal cursor, so the pick list is the usual way to choose a
 ;; link. A relative path resolves against `default-directory'. ghostel sets
-;; it from the OSC 7 of the shell, or of tmux for the active pane.
+;; it from the OSC 7 of the shell, or of tmux for the active pane. The pick
+;; list of `C-c o o' shows only the files that Obsidian can open.
 (defvar my/obsidian-config-file
   (expand-file-name "~/Library/Application Support/obsidian/obsidian.json")
   "The file where Obsidian lists its vaults.")
+
+(defvar my/obsidian-file-extensions
+  '("md" "base" "canvas"
+    "avif" "bmp" "gif" "jpeg" "jpg" "png" "svg" "webp"
+    "flac" "m4a" "mp3" "ogg" "wav" "webm" "3gp"
+    "mkv" "mov" "mp4" "ogv"
+    "pdf"
+    "excalidraw")
+  "The file extensions that Obsidian opens, in lower case.
+The list is from https://obsidian.md/help/file-formats (Obsidian 1.15),
+plus `excalidraw' from the Excalidraw plugin.")
 
 (defun my/obsidian-vaults (config-file)
   "Return an alist of (NAME . DIRECTORY) for the vaults in CONFIG-FILE.
@@ -1266,14 +1278,30 @@ the file parameter, or nil."
                                  (mapcar #'cdr vaults)))))
           (list found (and hash (substring target (1+ hash)))))))))
 
+(defun my/obsidian-file-vault (file vaults)
+  "Return the (NAME . DIRECTORY) element of VAULTS that holds FILE, or nil.
+FILE is an absolute file name."
+  (seq-find (lambda (vault) (string-prefix-p (cdr vault) file)) vaults))
+
+(defun my/obsidian-file-p (file vaults extensions)
+  "Return non-nil when Obsidian can open FILE.
+FILE must be in a vault of VAULTS, an alist of (NAME . DIRECTORY), and
+its extension in lower case must be in EXTENSIONS. Obsidian ignores a
+file or folder whose name starts with `.', so FILE must not be one or be
+in one."
+  (let ((file (expand-file-name file)))
+    (when-let* ((vault (my/obsidian-file-vault file vaults)))
+      (and (member (downcase (or (file-name-extension file) "")) extensions)
+           (not (seq-some (lambda (name) (string-prefix-p "." name))
+                          (file-name-split
+                           (file-relative-name file (cdr vault)))))))))
+
 (defun my/obsidian-file-url (file anchor vaults)
   "Return the Obsidian URL that opens FILE, or nil when FILE is in no vault.
 ANCHOR is a heading or `^BLOCK-ID' in FILE, or nil for the top of FILE.
 VAULTS is an alist of (NAME . DIRECTORY)."
   (let ((file (expand-file-name file)))
-    (when-let* ((vault (seq-find (lambda (vault)
-                                   (string-prefix-p (cdr vault) file))
-                                 vaults)))
+    (when-let* ((vault (my/obsidian-file-vault file vaults)))
       (concat "obsidian://open?vault=" (url-hexify-string (car vault))
               "&file=" (url-hexify-string
                         (concat (string-remove-suffix
@@ -1436,13 +1464,17 @@ anchor, so that it shows below its file."
                 (list label (if (or line anchor) "  " "") "")))
             labels)))
 
-(defun my/file-link-read (vaults)
+(defun my/file-link-read (vaults &optional pred)
   "Return the link at point, or else a link picked from the window.
 The pick list holds the links in the visible part of the selected window,
 grouped by file, as `my/file-link-choices' says. A link is (FILE LINE
 COL ANCHOR LINK-START LINK-END). VAULTS is an alist of (NAME .
-DIRECTORY)."
-  (let* ((links (my/file-links (window-start) (window-end nil t) vaults))
+DIRECTORY). PRED, when non-nil, takes FILE and returns non-nil for a
+file that the command can open. The links to other files do not count."
+  (let* ((links (seq-filter (lambda (link)
+                              (or (not pred) (funcall pred (car link))))
+                            (my/file-links (window-start) (window-end nil t)
+                                           vaults)))
          (at-point (seq-find (pcase-lambda (`(,_ ,_ ,_ ,_ ,start ,end))
                                (<= start (point) end))
                              links)))
@@ -1463,7 +1495,8 @@ DIRECTORY)."
                          (complete-with-action action labels string pred)))
                      nil t)
                     choices))))
-     (t (user-error "No links to existing files in this window")))))
+     (t (user-error
+         "No links in this window to files that this command can open")))))
 
 (defun my/file-link-open-in-emacs (link)
   "Visit the file of LINK, and go to its line and column, or its anchor.
@@ -1490,12 +1523,18 @@ from the window."
 (defun my/file-link-open-in-obsidian (link vaults)
   "Open the file of LINK in Obsidian with the macOS `open' command.
 LINK is (FILE LINE COL ANCHOR ...), the link at point or a link picked
-from the window. Obsidian opens FILE at ANCHOR. The URL names the vault
-of FILE, because Obsidian opens a URL without a vault in the vault
-window that had focus last. VAULTS is an alist of (NAME . DIRECTORY)."
+from the window. Only links to files that Obsidian can open count, as
+`my/obsidian-file-p' says. Obsidian opens FILE at ANCHOR. The URL names
+the vault of FILE, because Obsidian opens a URL without a vault in the
+vault window that had focus last. VAULTS is an alist of (NAME .
+DIRECTORY)."
   (interactive
    (let ((vaults (my/obsidian-vaults my/obsidian-config-file)))
-     (list (my/file-link-read vaults) vaults)))
+     (list (my/file-link-read
+            vaults
+            (lambda (file)
+              (my/obsidian-file-p file vaults my/obsidian-file-extensions)))
+           vaults)))
   (pcase-let ((`(,file ,_ ,_ ,anchor) link))
     (call-process (or (executable-find "open")
                       (user-error "Cannot find the open command"))
