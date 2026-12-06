@@ -270,6 +270,15 @@ In a daemon, open a GUI frame when the restarted daemon is ready."
   :init
   (setq save-place-limit 400))
 
+;; repeat-mode repeats a command with its last key alone: after `C-x o', `o'
+;; selects the next window again. diff-review's file commands use it, so
+;; `C-c r n n' moves to the next hunk twice.
+(use-package repeat
+  :ensure nil
+  :commands repeat-mode
+  :hook
+  (after-init . repeat-mode))
+
 ;; Enable `auto-save-mode' to prevent data loss. Use `recover-file' or
 ;; `recover-session' to restore unsaved changes.
 (setq auto-save-default t)
@@ -1041,6 +1050,52 @@ In a daemon, open a GUI frame when the restarted daemon is ready."
   ;; hook after Magit loads, because an earlier `add-hook' would replace the
   ;; default value of Magit's hook.
   (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
+
+;; diff-review shows the changes of a branch as a pull request page does: the
+;; real files in their own modes, removed lines inline, a file tree, viewed
+;; marks and comment threads. It keeps each review as a JSON file under the
+;; repository's shared git directory. No package archive has it, so it comes
+;; from its Git repository, and `package-vc-upgrade' updates it.
+;;
+;; - The base of a new review is the trunk as a remote branch. The package
+;;   default is the local default branch, which moves only when it is pulled.
+;;   A review against an old local branch shows commits that are not on the
+;;   reviewed branch.
+;; - `C-c r' is the prefix of the commands in a reviewed file.
+;; - In Magit, the status buffer lists the branch of each worktree, and `d v'
+;;   in the diff menu reviews the selected commits.
+(use-package diff-review
+  :vc (:url "https://github.com/xiaoxinghu/diff-review" :rev :newest)
+  :commands (diff-review
+             diff-review-branch
+             diff-review-find-file
+             diff-review-magit-mode)
+  :preface
+  (defun my/diff-review--git (&rest args)
+    "The trimmed output of git with ARGS, or nil when git fails."
+    (with-temp-buffer
+      (when (zerop (apply #'process-file "git" nil '(t nil) nil args))
+        (string-trim (buffer-string)))))
+
+  (defun my/diff-review-base ()
+    "The trunk of the repository at `default-directory', as a remote branch.
+This is the branch that upstream/HEAD names, else `upstream/main', else
+the branch that origin/HEAD names, else `diff-review-default-branch'."
+    (or (my/diff-review--git "symbolic-ref" "--quiet" "--short"
+                             "refs/remotes/upstream/HEAD")
+        (and (my/diff-review--git "rev-parse" "--verify" "--quiet"
+                                  "refs/remotes/upstream/main")
+             "upstream/main")
+        (my/diff-review--git "symbolic-ref" "--quiet" "--short"
+                             "refs/remotes/origin/HEAD")
+        (diff-review-default-branch)))
+
+  :custom
+  (diff-review-default-base #'my/diff-review-base)
+  (diff-review-command-prefix "C-c r")
+  :init
+  (with-eval-after-load 'magit
+    (diff-review-magit-mode)))
 
 ;; Org mode is a major mode designed for organizing notes, planning, task
 ;; management, and authoring documents using plain text with a simple and
