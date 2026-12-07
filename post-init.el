@@ -378,6 +378,15 @@ In a daemon, open a GUI frame when the restarted daemon is ready."
   :ensure t
   :defer t)
 
+;; `project-find-regexp' (C-x p g) and `dired-do-find-regexp' search with
+;; `xref-search-program'. `xref-find-references' does not use it.
+(use-package xref
+  :ensure nil
+  :defer t
+  :config
+  (when (executable-find "rg")
+    (setq xref-search-program 'ripgrep)))
+
 (use-package consult
   :bind (;; C-c bindings in `mode-specific-map'
          ("C-c M-x" . consult-mode-command)
