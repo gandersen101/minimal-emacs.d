@@ -421,6 +421,7 @@ In a daemon, open a GUI frame when the restarted daemon is ready."
          ("M-g I" . consult-imenu-multi)
          ;; M-s bindings in `search-map'
          ("M-s d" . consult-find)
+         ("M-s f" . consult-fd)
          ("M-s c" . consult-locate)
          ("M-s g" . consult-grep)
          ("M-s G" . consult-git-grep)
