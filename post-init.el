@@ -1061,6 +1061,14 @@ In a daemon, open a GUI frame when the restarted daemon is ready."
   ;; default value of Magit's hook.
   (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
 
+;; git-link copies the GitHub URL of the current file to the kill ring. The URL
+;; names the current branch and the line at point, or the lines of the region.
+;; It uses the remote that the branch tracks, so a branch in a fork gets a link
+;; to the fork. `C-u C-c g l' asks for the remote. The link works only after
+;; you push the branch.
+(use-package git-link
+  :bind ("C-c g l" . git-link))
+
 ;; diff-review shows the changes of a branch as a pull request page does: the
 ;; real files in their own modes, removed lines inline, a file tree, viewed
 ;; marks and comment threads. It keeps each review as a JSON file under the
