@@ -76,16 +76,16 @@
 (unless noninteractive
   (run-with-idle-timer 10 nil #'my/delete-old-eln-caches))
 
-;; Use MesloLGL Nerd Font Mono at 15 pt for graphical frames. Terminal frames
-;; ignore these attributes and use the font of the terminal emulator.
+;; Use AtkynsonMono Nerd Font Mono at 16 pt for graphical frames. Terminal
+;; frames ignore these attributes and use the font of the terminal emulator.
 ;; Set the default for all frames. Emacs applies it while it creates a frame,
 ;; before it fixes the frame size. A daemon creates its GUI frames after
 ;; startup. A font change from `after-make-frame-functions' is too late,
 ;; because `frame-inhibit-implied-resize' keeps the pixel size of the frame.
 ;; The frame then gets fewer columns.
 (set-face-attribute 'default nil
-                    :family "MesloLGL Nerd Font Mono"
-                    :height 150)
+                    :family "AtkynsonMono Nerd Font Mono"
+                    :height 160)
 
 ;; Upstream init.el enables `context-menu-mode' only when the startup frame is
 ;; graphical. A daemon starts without a frame, so its GUI client frames do not
