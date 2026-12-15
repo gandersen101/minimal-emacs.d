@@ -1185,6 +1185,13 @@ the branch that origin/HEAD names, else `diff-review-default-branch'."
   (require 'my-python-env)
   (my/python-env-apheleia-setup))
 
+;; Lemons keep the diff-review JSON of a pull request in the PR folder of its
+;; branch, in a vault. `C-c g r' visits the JSON of the current branch. See
+;; lisp/my-pr-folder/my-pr-folder.el.
+(use-package my-pr-folder
+  :ensure nil
+  :bind ("C-c g r" . my/pr-folder-find-review-json))
+
 ;; `ghostel' is an Emacs terminal emulator on libghostty-vt, the terminal
 ;; engine of Ghostty. A native module does the terminal work. The first
 ;; `M-x ghostel' offers to download a prebuilt module from the GitHub release,
