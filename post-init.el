@@ -757,6 +757,10 @@ In a daemon, open a GUI frame when the restarted daemon is ready."
     (sh-mode)))
 
 (add-to-list 'interpreter-mode-alist '("bash" . my/bash-mode-maybe))
+;; A uv script starts with `#!/usr/bin/env -S uv run --script', and Emacs reads
+;; its interpreter as `uv'.  `major-mode-remap-alist' below turns
+;; `python-mode' into `python-ts-mode' when the Python grammar is available.
+(add-to-list 'interpreter-mode-alist '("uv" . python-mode))
 (add-to-list 'auto-mode-alist '("\\.sh\\'" . my/shell-mode-maybe))
 (dolist (pattern '("\\.bash\\'"
                    "\\(?:/\\|\\`\\)\\.bash\\(?:rc\\|_profile\\|_login\\|_logout\\|_aliases\\)\\'"
