@@ -1129,6 +1129,48 @@ the branch that origin/HEAD names, else `diff-review-default-branch'."
                              "refs/remotes/origin/HEAD")
         (diff-review-default-branch)))
 
+  ;; GitHub deletes the branch of a merged PR. It then moves each PR that was
+  ;; stacked on that branch to the merged PR's base. The review of a stacked
+  ;; PR then names a base that no longer exists, `git merge-base' fails, and
+  ;; the review shows no diff. Before each scan, when the base names no
+  ;; commit, `my/diff-review--fix-base' sets the base to the remote branch of
+  ;; the PR's current base, and writes the file.
+  (defun my/diff-review--commit-p (rev)
+    "Non-nil when REV names a commit in the repository at `default-directory'."
+    (my/diff-review--git "rev-parse" "--verify" "--quiet" (concat rev "^{commit}")))
+
+  (defun my/diff-review--pr-base (head)
+    "The base branch of the PR for the branch HEAD, from gh, or nil.
+Nil when HEAD is nil, gh is not installed, or gh finds no PR."
+    (when (and head (executable-find "gh" t))
+      (with-temp-buffer
+        (when (zerop (process-file "gh" nil '(t nil) nil "pr" "view" head
+                                   "--json" "baseRefName" "--jq" ".baseRefName"))
+          (let ((branch (string-trim (buffer-string))))
+            (unless (string-empty-p branch) branch))))))
+
+  (defun my/diff-review--fix-base ()
+    "Set the review's base to the PR's base when the base names no commit.
+Use the branch on the `upstream' remote when that remote exists, else on
+`origin'.  Fetch the branch when the remote branch is not there yet."
+    (let ((default-directory diff-review--root))
+      (unless (my/diff-review--commit-p diff-review--base-name)
+        (when-let* ((branch (my/diff-review--pr-base diff-review--head))
+                    (remote (if (member "upstream" (split-string
+                                                    (or (my/diff-review--git "remote") "")
+                                                    "\n" t))
+                                "upstream"
+                              "origin"))
+                    (base (concat remote "/" branch))
+                    ((or (my/diff-review--commit-p base)
+                         (and (my/diff-review--git "fetch" "--quiet" remote branch)
+                              (my/diff-review--commit-p base)))))
+          (message "diff-review: base %s is gone, so the review now uses %s, the PR's base"
+                   diff-review--base-name base)
+          (puthash "base" base diff-review--data)
+          (setq diff-review--base-name base)
+          (diff-review--write)))))
+
   ;; In Emacs 31, `json-serialize' returns a unibyte string of UTF-8 bytes.
   ;; `diff-review--write' inserts that string in a multibyte buffer, so each
   ;; non-ASCII character becomes raw bytes. `json-pretty-print-buffer' then
@@ -1158,6 +1200,7 @@ Return t, as `write-contents-functions' expects."
   (diff-review-command-prefix "C-c r")
   :config
   (advice-add 'diff-review--write :override #'my/diff-review--write)
+  (advice-add 'diff-review--scan :before #'my/diff-review--fix-base)
   :init
   (with-eval-after-load 'magit
     (diff-review-magit-mode)))
