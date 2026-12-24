@@ -1129,9 +1129,35 @@ the branch that origin/HEAD names, else `diff-review-default-branch'."
                              "refs/remotes/origin/HEAD")
         (diff-review-default-branch)))
 
+  ;; In Emacs 31, `json-serialize' returns a unibyte string of UTF-8 bytes.
+  ;; `diff-review--write' inserts that string in a multibyte buffer, so each
+  ;; non-ASCII character becomes raw bytes. `json-pretty-print-buffer' then
+  ;; writes each byte as octal text: a "“" becomes "\342\200\234". Each write
+  ;; of a review file changed all of its non-ASCII text, the text that lemons
+  ;; wrote too. This copy of the function inserts the JSON with `json-insert',
+  ;; which inserts the characters. Remove it when diff-review fixes the write.
+  (defun my/diff-review--write ()
+    "Write the review to its file, as `diff-review--write' does.
+Insert the JSON with `json-insert', so non-ASCII text stays as it is.
+Return t, as `write-contents-functions' expects."
+    (let ((file buffer-file-name)
+          (data diff-review--data))     ; buffer-local, so not in the temp buffer
+      (with-temp-buffer
+        ;; Parsed null and false are nil: written back as null, not as {}.
+        (json-insert data :null-object nil)
+        (json-pretty-print-buffer)
+        (insert "\n")
+        (let ((coding-system-for-write 'utf-8-unix))
+          (write-region (point-min) (point-max) file nil 'quiet))))
+    (set-visited-file-modtime)
+    (set-buffer-modified-p nil)
+    t)
+
   :custom
   (diff-review-default-base #'my/diff-review-base)
   (diff-review-command-prefix "C-c r")
+  :config
+  (advice-add 'diff-review--write :override #'my/diff-review--write)
   :init
   (with-eval-after-load 'magit
     (diff-review-magit-mode)))
