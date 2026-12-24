@@ -205,6 +205,23 @@ In a daemon, open a GUI frame when the restarted daemon is ready."
       interprogram-paste-function #'my/interprogram-paste-from-macos
       save-interprogram-paste-before-kill t)
 
+;; `C-c w' copies the file name of the buffer, as `M-w' copies text. The copy
+;; also goes to the macOS clipboard. In the overview of a diff-review, the
+;; name is the path of the review JSON. In Dired, `w' copies the names of the
+;; marked files, so this command copies the directory of the Dired buffer.
+(defun my/copy-file-name ()
+  "Copy the absolute file name of the current buffer to the kill ring.
+In Dired, copy the directory of the buffer."
+  (interactive)
+  (let ((name (or buffer-file-name
+                  (and (derived-mode-p 'dired-mode)
+                       (expand-file-name default-directory))
+                  (user-error "This buffer does not visit a file"))))
+    (kill-new name)
+    (message "Copied %s" name)))
+
+(global-set-key (kbd "C-c w") #'my/copy-file-name)
+
 ;; Auto-revert in Emacs is a feature that automatically updates the
 ;; contents of a buffer to reflect changes made to the underlying file
 ;; on disk.
